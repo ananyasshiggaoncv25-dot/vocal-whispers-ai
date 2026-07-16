@@ -500,7 +500,7 @@ export function Wizard() {
           />
         )}
         {s.step === 5 && problem && (
-          <StepResult t={t} letter={s.letter} problem={problem} onReset={reset} />
+          <StepResult t={t} state={s} problem={problem} onReset={reset} />
         )}
       </main>
       <footer className="mx-auto max-w-5xl px-4 pb-8 text-center text-xs text-muted-foreground">
