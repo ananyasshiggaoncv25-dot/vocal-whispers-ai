@@ -1,6 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import jsPDF from "jspdf";
 import {
+  Document as DocxDocument,
+  Packer,
+  Paragraph,
+  TextRun,
+  AlignmentType,
+  HeadingLevel,
+} from "docx";
+import {
   LANGUAGES,
   PROFILES,
   PROBLEMS,
@@ -11,6 +19,7 @@ import {
   type Profile,
   type Strings,
 } from "@/lib/wizard-data";
+import { translateStrings } from "@/lib/offline-translations";
 
 type SolutionStep = {
   title: string;
@@ -30,9 +39,13 @@ type State = {
   profile: Profile | null;
   problemId: string | null;
   fullName: string;
+  senderPhone: string;
+  senderAddress: string;
   opposing: string;
+  opposingAddress: string;
   description: string;
   letter: string;
+  legalAct: string;
   seniorBig: boolean;
 };
 
@@ -42,9 +55,13 @@ const EMPTY: State = {
   profile: null,
   problemId: null,
   fullName: "",
+  senderPhone: "",
+  senderAddress: "",
   opposing: "",
+  opposingAddress: "",
   description: "",
   letter: "",
+  legalAct: "",
   seniorBig: true,
 };
 
@@ -83,62 +100,22 @@ type TranslatedProblem = {
   rights: string[];
   steps: string[];
 };
-
-const TR_CACHE_KEY = "nyayify.tr.v1";
-
-function readTrCache(): Record<string, Record<string, string>> {
-  if (typeof window === "undefined") return {};
-  try {
-    const raw = localStorage.getItem(TR_CACHE_KEY);
-    return raw ? (JSON.parse(raw) as Record<string, Record<string, string>>) : {};
-  } catch {
-    return {};
-  }
-}
-
-function writeTrCache(cache: Record<string, Record<string, string>>) {
-  if (typeof window === "undefined") return;
-  try {
-    localStorage.setItem(TR_CACHE_KEY, JSON.stringify(cache));
-  } catch {
-    /* ignore quota */
-  }
-}
-
-async function translateStrings(texts: string[], lang: Lang): Promise<string[]> {
-  if (lang === "en" || texts.length === 0) return texts;
-  const cache = readTrCache();
-  const bucket = cache[lang] ?? {};
-  const missing: { idx: number; text: string }[] = [];
-  const result: string[] = texts.map((t, i) => {
-    if (bucket[t]) return bucket[t];
-    missing.push({ idx: i, text: t });
-    return t;
-  });
-  if (missing.length === 0) return result;
-  const res = await fetch("/api/translate", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ texts: missing.map((m) => m.text), lang }),
-  });
-  if (!res.ok) return result;
-  const data = (await res.json()) as { translations?: string[] };
-  const tr = data.translations ?? [];
-  missing.forEach((m, k) => {
-    const v = tr[k];
-    if (v && v.trim()) {
-      bucket[m.text] = v;
-      result[m.idx] = v;
-    }
-  });
-  cache[lang] = bucket;
-  writeTrCache(cache);
-  return result;
-}
-
-/* ---------- category derivation (keyword-based) ---------- */
+/* translation lookup lives in @/lib/offline-translations */
 
 type Category = { id: string; label: string; match: RegExp };
+
+/**
+ * Pull the first meaningful "Act / Section" citation from a problem's list
+ * of rights. Falls back to the first right verbatim, or empty string.
+ */
+function extractLegalAct(rights: string[]): string {
+  if (!rights || rights.length === 0) return "";
+  const withCite = rights.find((r) => /section\s+\d|act\b|article\s+\d|regulation/i.test(r));
+  const src = withCite || rights[0];
+  // Trim to the first sentence for a compact citation.
+  const firstSentence = src.split(/(?<=\.)\s/)[0].replace(/\.$/, "").trim();
+  return firstSentence;
+}
 
 const CATEGORIES: Record<Profile, Category[]> = {
   youth: [
@@ -445,7 +422,11 @@ export function Wizard() {
       const merged = data.letter
         .replace(/\[APPLICANT_NAME\]/g, applicantName)
         .replace(/\[OPPOSING_PARTY\]/g, opposing);
-      update({ letter: merged, step: 5 });
+      // Derive the primary legal act citation from the problem's first
+      // right (which is written as "<Act> ... <Section> ..."). Used by the
+      // dynamic letter template on the result screen.
+      const legalAct = extractLegalAct(rawProblem.rights) || rawProblem.title;
+      update({ letter: merged, legalAct, step: 5 });
 
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong.");
@@ -519,7 +500,7 @@ export function Wizard() {
           />
         )}
         {s.step === 5 && problem && (
-          <StepResult t={t} letter={s.letter} problem={problem} onReset={reset} />
+          <StepResult t={t} state={s} problem={problem} onReset={reset} />
         )}
       </main>
       <footer className="mx-auto max-w-5xl px-4 pb-8 text-center text-xs text-muted-foreground">
@@ -613,10 +594,10 @@ function Landing({
     senior: { title: t.profileSeniorTitle, sub: t.profileSeniorSub },
   };
   const features = [
-    { icon: "🧭", title: t.featSolutionsTitle, body: t.featSolutionsBody },
-    { icon: "🗣️", title: t.featLangsTitle, body: t.featLangsBody },
-    { icon: "🛡️", title: t.featAnonTitle, body: t.featAnonBody },
-    { icon: "📜", title: t.featDraftTitle, body: t.featDraftBody },
+    { title: t.featSolutionsTitle, body: t.featSolutionsBody },
+    { title: t.featLangsTitle, body: t.featLangsBody },
+    { title: t.featAnonTitle, body: t.featAnonBody },
+    { title: t.featDraftTitle, body: t.featDraftBody },
   ];
 
   return (
@@ -653,15 +634,18 @@ function Landing({
         </div>
       </div>
 
-      {/* Language marquee */}
-      <div className="relative overflow-hidden rounded-2xl border border-border bg-card py-3">
-        <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-16 bg-gradient-to-r from-card to-transparent" />
-        <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-16 bg-gradient-to-l from-card to-transparent" />
-        <div className="flex items-center gap-3 px-4">
-          <span className="flex-none rounded-full bg-forest/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-widest text-forest-deep">
-            🌐 {t.availableFull}
+      {/* Language marquee — label sits above the sliding bar */}
+      <div className="space-y-3">
+        <div className="text-center">
+          <span className="inline-flex items-center gap-2 rounded-full bg-forest/10 px-4 py-1.5 text-xs font-semibold uppercase tracking-widest text-forest-deep">
+            <span className="h-1.5 w-1.5 rounded-full bg-forest" />
+            {t.availableFull}
           </span>
-          <div className="marquee flex-1">
+        </div>
+        <div className="relative overflow-hidden rounded-2xl border border-border bg-card py-3">
+          <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-16 bg-gradient-to-r from-card to-transparent" />
+          <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-16 bg-gradient-to-l from-card to-transparent" />
+          <div className="marquee">
             <div className="marquee-track font-display text-lg text-ink">
               {[...LANGUAGES, ...LANGUAGES].map((l, i) => (
                 <span key={i} className="mx-6 inline-flex items-center gap-2">
@@ -674,13 +658,17 @@ function Landing({
         </div>
       </div>
 
-      {/* Feature grid */}
+      {/* Feature grid — no emoji, professional hover border highlight */}
       <div id="features" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {features.map((f) => (
-          <div key={f.title} className="panel-earthy rounded-2xl p-5">
-            <div className="mb-3 text-2xl">{f.icon}</div>
-            <div className="font-display text-lg text-ink">{f.title}</div>
-            <div className="mt-1 text-sm leading-relaxed text-muted-foreground">{f.body}</div>
+          <div
+            key={f.title}
+            className="group rounded-2xl border-2 border-border bg-card p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-saffron hover:shadow-md"
+          >
+            <div className="font-display text-lg text-ink transition-colors group-hover:text-saffron-deep">
+              {f.title}
+            </div>
+            <div className="mt-2 text-sm leading-relaxed text-muted-foreground">{f.body}</div>
           </div>
         ))}
       </div>
@@ -743,7 +731,7 @@ function Landing({
 
 /* ---------- FAQ (translated on the fly for all 22 languages) ---------- */
 
-const FAQ_TITLE_EN = "Frequently asked questions";
+const FAQ_TITLE_EN = "Your questions, answered";
 const FAQ_SUB_EN = "Quick answers about how Nyayify works, your privacy, and what it can (and can't) do.";
 
 const FAQ_ITEMS_EN: { q: string; a: string }[] = [
@@ -1358,12 +1346,41 @@ function StepDescribe({
             className="w-full rounded-xl border border-border bg-parchment/50 px-4 py-3 text-[15px] text-ink placeholder:text-muted-foreground focus:border-saffron focus:bg-card focus:outline-none focus:ring-2 focus:ring-saffron/30"
           />
         </Field>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field label="Your phone">
+            <input
+              type="tel"
+              value={state.senderPhone}
+              onChange={(e) => onChange({ senderPhone: e.target.value })}
+              placeholder="+91 98xxx xxxxx"
+              className="w-full rounded-xl border border-border bg-parchment/50 px-4 py-3 text-[15px] text-ink placeholder:text-muted-foreground focus:border-saffron focus:bg-card focus:outline-none focus:ring-2 focus:ring-saffron/30"
+            />
+          </Field>
+          <Field label="Your address">
+            <input
+              type="text"
+              value={state.senderAddress}
+              onChange={(e) => onChange({ senderAddress: e.target.value })}
+              placeholder="City, State, PIN"
+              className="w-full rounded-xl border border-border bg-parchment/50 px-4 py-3 text-[15px] text-ink placeholder:text-muted-foreground focus:border-saffron focus:bg-card focus:outline-none focus:ring-2 focus:ring-saffron/30"
+            />
+          </Field>
+        </div>
         <Field label={t.against}>
           <input
             type="text"
             value={state.opposing}
             onChange={(e) => onChange({ opposing: e.target.value })}
             placeholder={t.againstPh}
+            className="w-full rounded-xl border border-border bg-parchment/50 px-4 py-3 text-[15px] text-ink placeholder:text-muted-foreground focus:border-saffron focus:bg-card focus:outline-none focus:ring-2 focus:ring-saffron/30"
+          />
+        </Field>
+        <Field label="Opposing party address">
+          <input
+            type="text"
+            value={state.opposingAddress}
+            onChange={(e) => onChange({ opposingAddress: e.target.value })}
+            placeholder="Their office / registered address"
             className="w-full rounded-xl border border-border bg-parchment/50 px-4 py-3 text-[15px] text-ink placeholder:text-muted-foreground focus:border-saffron focus:bg-card focus:outline-none focus:ring-2 focus:ring-saffron/30"
           />
         </Field>
@@ -1441,18 +1458,100 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 /* ---------- Step 5 ---------- */
 
+/**
+ * Compile a formatted legal notice from the wizard state.
+ * Returns an array of blocks; each block is a group of lines that render
+ * together (with tight spacing between lines and larger spacing between
+ * blocks). The PDF and DOCX generators both consume this shape.
+ */
+type LetterBlock = {
+  align?: "left" | "right" | "center";
+  bold?: boolean;
+  lines: string[];
+};
+
+function compileLetter(input: {
+  senderName: string;
+  senderPhone: string;
+  senderAddress: string;
+  opposingPartyName: string;
+  opposingPartyAddress: string;
+  caseTitle: string;
+  caseDescription: string;
+  currentSelectedLegalAct: string;
+  currentDate: string;
+}): LetterBlock[] {
+  const sender = input.senderName.trim() || "[Your name]";
+  const phone = input.senderPhone.trim() || "[Your phone]";
+  const address = input.senderAddress.trim() || "[Your address]";
+  const opp = input.opposingPartyName.trim() || "[Opposing party]";
+  const oppAddr = input.opposingPartyAddress.trim() || "[Opposing party address]";
+  const title = input.caseTitle.trim() || "[Matter]";
+  const desc = input.caseDescription.trim() || "[Description of the incident]";
+  const act = input.currentSelectedLegalAct.trim() || "[applicable legal provision]";
+
+  return [
+    { lines: [sender, address, phone] },
+    { align: "right", lines: [`Date: ${input.currentDate}`] },
+    { lines: ["To,", opp, oppAddr] },
+    { bold: true, lines: [`SUBJECT: Legal Notice regarding ${title} under ${act}`] },
+    { lines: ["Dear Sir/Madam,"] },
+    {
+      lines: [
+        `I am writing to formally raise a grievance regarding ${title}. The factual background of this dispute is as follows:`,
+      ],
+    },
+    { lines: [desc] },
+    {
+      lines: [
+        `Please note that your failure to address this matter constitutes a direct violation of ${act} of the prevailing Indian laws.`,
+      ],
+    },
+    {
+      lines: [
+        "Therefore, I call upon you to resolve this dispute within 7 working days of receiving this notice, failing which I will be forced to escalate this to the appropriate administrative and legal forums.",
+      ],
+    },
+    { lines: ["Sincerely,", "(Signature)", sender] },
+  ];
+}
+
+function letterToPlainText(blocks: LetterBlock[]): string {
+  return blocks.map((b) => b.lines.join("\n")).join("\n\n");
+}
+
 function StepResult({
-  t, letter, problem, onReset,
+  t, state, problem, onReset,
 }: {
-  t: Strings; letter: string; problem: Problem; onReset: () => void;
+  t: Strings; state: State; problem: Problem; onReset: () => void;
 }) {
   const [copied, setCopied] = useState(false);
+  const [emailOpen, setEmailOpen] = useState(false);
+  const [emailTo, setEmailTo] = useState("");
+
+  const currentDate = useMemo(() => new Date().toLocaleDateString("en-IN"), []);
+  const blocks = useMemo(
+    () =>
+      compileLetter({
+        senderName: state.fullName,
+        senderPhone: state.senderPhone,
+        senderAddress: state.senderAddress,
+        opposingPartyName: state.opposing,
+        opposingPartyAddress: state.opposingAddress,
+        caseTitle: problem.title,
+        caseDescription: state.description,
+        currentSelectedLegalAct: state.legalAct || extractLegalAct(problem.rights) || problem.title,
+        currentDate,
+      }),
+    [state, problem, currentDate],
+  );
+  const plain = useMemo(() => letterToPlainText(blocks), [blocks]);
 
   async function copyText() {
-    try { await navigator.clipboard.writeText(letter); }
+    try { await navigator.clipboard.writeText(plain); }
     catch {
       const ta = document.createElement("textarea");
-      ta.value = letter;
+      ta.value = plain;
       document.body.appendChild(ta);
       ta.select();
       try { document.execCommand("copy"); } catch { /* ignore */ }
@@ -1468,17 +1567,93 @@ function StepResult({
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();
     const usable = pageWidth - margin * 2;
-    doc.setFont("times", "normal");
-    doc.setFontSize(12);
-    const lines = doc.splitTextToSize(letter, usable) as string[];
+    const lineHeight = 15;
+    const blockGap = 10;
     let y = margin;
-    const lh = 16;
-    for (const line of lines) {
-      if (y > pageHeight - margin) { doc.addPage(); y = margin; }
-      doc.text(line, margin, y);
-      y += lh;
+
+    for (const block of blocks) {
+      doc.setFont("times", block.bold ? "bold" : "normal");
+      doc.setFontSize(12);
+      for (const raw of block.lines) {
+        const wrapped = doc.splitTextToSize(raw, usable) as string[];
+        for (const line of wrapped) {
+          if (y > pageHeight - margin) {
+            doc.addPage();
+            y = margin;
+          }
+          if (block.align === "right") {
+            doc.text(line, pageWidth - margin, y, { align: "right" });
+          } else if (block.align === "center") {
+            doc.text(line, pageWidth / 2, y, { align: "center" });
+          } else {
+            doc.text(line, margin, y);
+          }
+          y += lineHeight;
+        }
+      }
+      y += blockGap;
     }
-    doc.save("nyayify-application.pdf");
+    doc.save("nyayify-legal-notice.pdf");
+  }
+
+  async function downloadDocx() {
+    const paragraphs: Paragraph[] = [];
+    for (let i = 0; i < blocks.length; i++) {
+      const block = blocks[i];
+      block.lines.forEach((line) => {
+        paragraphs.push(
+          new Paragraph({
+            alignment:
+              block.align === "right"
+                ? AlignmentType.RIGHT
+                : block.align === "center"
+                  ? AlignmentType.CENTER
+                  : AlignmentType.LEFT,
+            spacing: { after: 120 },
+            children: [
+              new TextRun({
+                text: line,
+                bold: block.bold,
+                font: "Times New Roman",
+                size: 24, // 12pt in half-points
+              }),
+            ],
+          }),
+        );
+      });
+      // extra gap between blocks
+      paragraphs.push(new Paragraph({ children: [new TextRun({ text: "" })] }));
+    }
+    const docx = new DocxDocument({
+      sections: [
+        {
+          properties: {
+            page: {
+              margin: { top: 1440, right: 1440, bottom: 1440, left: 1440 },
+            },
+          },
+          children: paragraphs,
+        },
+      ],
+    });
+    const blob = await Packer.toBlob(docx);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "nyayify-legal-notice.docx";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  function openEmail() {
+    const to = emailTo.trim();
+    const subject = `Legal Notice regarding ${problem.title}`;
+    const body = plain;
+    const href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    window.location.href = href;
+    setEmailOpen(false);
   }
 
   return (
@@ -1501,27 +1676,87 @@ function StepResult({
           <div className="border-b border-border bg-parchment/60 px-5 py-3 text-[11px] font-semibold uppercase tracking-widest text-forest-deep">
             {t.formalPreview}
           </div>
-          <pre className="max-h-[60vh] overflow-y-auto whitespace-pre-wrap px-6 py-5 font-serif text-[14px] leading-relaxed text-ink">
-            {letter}
-          </pre>
-          <div className="grid gap-2 border-t border-border bg-parchment/50 px-5 py-4 sm:grid-cols-2">
+          <div className="max-h-[60vh] space-y-4 overflow-y-auto px-6 py-5 font-serif text-[14px] leading-relaxed text-ink">
+            {blocks.map((b, i) => (
+              <div
+                key={i}
+                className={
+                  b.align === "right"
+                    ? "text-right"
+                    : b.align === "center"
+                      ? "text-center"
+                      : ""
+                }
+              >
+                {b.lines.map((line, j) => (
+                  <div key={j} className={b.bold ? "font-semibold" : ""}>
+                    {line}
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+          <div className="grid gap-2 border-t border-border bg-parchment/50 px-5 py-4 sm:grid-cols-2 lg:grid-cols-4">
             <button
               onClick={copyText}
-              className={`w-full rounded-xl border px-6 py-3 text-sm font-semibold shadow-sm transition ${
+              className={`w-full rounded-xl border px-4 py-3 text-sm font-semibold shadow-sm transition ${
                 copied
                   ? "border-forest bg-forest/10 text-forest-deep"
                   : "border-border bg-card text-ink hover:border-saffron hover:text-saffron-deep"
               }`}
             >
-              {copied ? `✓ ${t.copied}` : `⧉ ${t.copyText}`}
+              {copied ? `✓ ${t.copied}` : t.copyText}
             </button>
             <button
               onClick={downloadPdf}
-              className="w-full rounded-xl bg-gradient-to-r from-saffron-deep to-terracotta px-6 py-3 text-sm font-semibold text-primary-foreground shadow-md transition hover:shadow-lg"
+              className="w-full rounded-xl bg-gradient-to-r from-saffron-deep to-terracotta px-4 py-3 text-sm font-semibold text-primary-foreground shadow-md transition hover:shadow-lg"
             >
-              ⬇ {t.downloadPdf}
+              {t.downloadPdf}
+            </button>
+            <button
+              onClick={downloadDocx}
+              className="w-full rounded-xl border border-border bg-card px-4 py-3 text-sm font-semibold text-ink shadow-sm transition hover:border-saffron hover:text-saffron-deep"
+            >
+              Download .docx
+            </button>
+            <button
+              onClick={() => setEmailOpen(true)}
+              className="w-full rounded-xl border border-border bg-card px-4 py-3 text-sm font-semibold text-ink shadow-sm transition hover:border-saffron hover:text-saffron-deep"
+            >
+              Email authority
             </button>
           </div>
+          {emailOpen && (
+            <div className="border-t border-border bg-card px-5 py-4">
+              <div className="mb-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+                Send to {problem.authority}
+              </div>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <input
+                  type="email"
+                  value={emailTo}
+                  onChange={(e) => setEmailTo(e.target.value)}
+                  placeholder="authority@example.gov.in"
+                  className="flex-1 rounded-xl border border-border bg-parchment/50 px-4 py-2.5 text-sm text-ink placeholder:text-muted-foreground focus:border-saffron focus:bg-card focus:outline-none focus:ring-2 focus:ring-saffron/30"
+                />
+                <button
+                  onClick={openEmail}
+                  className="rounded-xl bg-gradient-to-r from-saffron-deep to-terracotta px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-md transition hover:shadow-lg"
+                >
+                  Open in email app
+                </button>
+                <button
+                  onClick={() => setEmailOpen(false)}
+                  className="rounded-xl border border-border bg-card px-4 py-2.5 text-sm font-medium text-ink hover:border-saffron"
+                >
+                  Cancel
+                </button>
+              </div>
+              <p className="mt-2 text-xs text-muted-foreground">
+                Opens your device&rsquo;s default email app with the notice pre-filled. You can edit before sending.
+              </p>
+            </div>
+          )}
         </div>
 
         <div className="panel-earthy rounded-3xl p-6 lg:col-span-2">
