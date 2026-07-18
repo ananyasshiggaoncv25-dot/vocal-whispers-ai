@@ -739,6 +739,14 @@ function Landing({
         </p>
       </div>
 
+      {/* FAQ */}
+      <FAQ lang={lang} />
+    </section>
+  );
+}
+
+
+
 /* ---------- FAQ (translated on the fly for all 22 languages) ---------- */
 
 const FAQ_TITLE_EN = "Your questions, answered";
