@@ -102,22 +102,28 @@ console.log(`Translating ${englishStrings.length} strings into ${targetLangs.len
 const existing = existsSync(OUT) ? JSON.parse(readFileSync(OUT, "utf8")) : {};
 const output = { ...existing };
 
+const SLICE = 150; // strings per checkpoint save
+
 for (const lang of targetLangs) {
   const bucket = output[lang] ?? {};
-  const missing = englishStrings.filter((s) => !bucket[s]);
+  let missing = englishStrings.filter((s) => !bucket[s]);
   if (missing.length === 0) {
     console.log(`  [${lang}] up to date (${Object.keys(bucket).length})`);
     continue;
   }
   console.log(`  [${lang}] translating ${missing.length} missing strings...`);
-  const translated = await translateStrings(missing, lang, apiKey);
-  missing.forEach((src, i) => {
-    const tr = translated[i];
-    if (tr && tr.trim() && tr !== src) bucket[src] = tr;
-  });
-  output[lang] = bucket;
-  writeFileSync(OUT, JSON.stringify(output, null, 2));
-  console.log(`  [${lang}] saved (${Object.keys(bucket).length} total)`);
+  for (let i = 0; i < missing.length; i += SLICE) {
+    const slice = missing.slice(i, i + SLICE);
+    const translated = await translateStrings(slice, lang, apiKey);
+    slice.forEach((src, k) => {
+      const tr = translated[k];
+      if (tr && tr.trim() && tr !== src) bucket[src] = tr;
+    });
+    output[lang] = bucket;
+    writeFileSync(OUT, JSON.stringify(output, null, 2));
+    console.log(`  [${lang}] checkpoint ${Math.min(i + SLICE, missing.length)}/${missing.length} (saved ${Object.keys(bucket).length})`);
+  }
+  console.log(`  [${lang}] done (${Object.keys(bucket).length} total)`);
 }
 
 console.log("Done.");
