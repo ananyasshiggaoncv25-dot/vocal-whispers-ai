@@ -14,6 +14,7 @@ import { Route as ApiTtsRouteImport } from './routes/api/tts'
 import { Route as ApiTranslateRouteImport } from './routes/api/translate'
 import { Route as ApiSolutionsRouteImport } from './routes/api/solutions'
 import { Route as ApiGenerateRouteImport } from './routes/api/generate'
+import { Route as ApiEmergencyDispatchRouteImport } from './routes/api/emergency-dispatch'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -40,9 +41,15 @@ const ApiGenerateRoute = ApiGenerateRouteImport.update({
   path: '/api/generate',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiEmergencyDispatchRoute = ApiEmergencyDispatchRouteImport.update({
+  id: '/api/emergency-dispatch',
+  path: '/api/emergency-dispatch',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/api/emergency-dispatch': typeof ApiEmergencyDispatchRoute
   '/api/generate': typeof ApiGenerateRoute
   '/api/solutions': typeof ApiSolutionsRoute
   '/api/translate': typeof ApiTranslateRoute
@@ -50,6 +57,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/api/emergency-dispatch': typeof ApiEmergencyDispatchRoute
   '/api/generate': typeof ApiGenerateRoute
   '/api/solutions': typeof ApiSolutionsRoute
   '/api/translate': typeof ApiTranslateRoute
@@ -58,6 +66,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/api/emergency-dispatch': typeof ApiEmergencyDispatchRoute
   '/api/generate': typeof ApiGenerateRoute
   '/api/solutions': typeof ApiSolutionsRoute
   '/api/translate': typeof ApiTranslateRoute
@@ -67,15 +76,23 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/api/emergency-dispatch'
     | '/api/generate'
     | '/api/solutions'
     | '/api/translate'
     | '/api/tts'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/api/generate' | '/api/solutions' | '/api/translate' | '/api/tts'
+  to:
+    | '/'
+    | '/api/emergency-dispatch'
+    | '/api/generate'
+    | '/api/solutions'
+    | '/api/translate'
+    | '/api/tts'
   id:
     | '__root__'
     | '/'
+    | '/api/emergency-dispatch'
     | '/api/generate'
     | '/api/solutions'
     | '/api/translate'
@@ -84,6 +101,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ApiEmergencyDispatchRoute: typeof ApiEmergencyDispatchRoute
   ApiGenerateRoute: typeof ApiGenerateRoute
   ApiSolutionsRoute: typeof ApiSolutionsRoute
   ApiTranslateRoute: typeof ApiTranslateRoute
@@ -127,11 +145,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiGenerateRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/emergency-dispatch': {
+      id: '/api/emergency-dispatch'
+      path: '/api/emergency-dispatch'
+      fullPath: '/api/emergency-dispatch'
+      preLoaderRoute: typeof ApiEmergencyDispatchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ApiEmergencyDispatchRoute: ApiEmergencyDispatchRoute,
   ApiGenerateRoute: ApiGenerateRoute,
   ApiSolutionsRoute: ApiSolutionsRoute,
   ApiTranslateRoute: ApiTranslateRoute,
