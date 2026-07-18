@@ -1575,6 +1575,10 @@ function StepResult({
   const [copied, setCopied] = useState(false);
   const [emailOpen, setEmailOpen] = useState(false);
   const [emailTo, setEmailTo] = useState("");
+  const stealth = isStealthCase(problem.id);
+  const [dispatchState, setDispatchState] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [dispatchError, setDispatchError] = useState<string | null>(null);
+
 
   const currentDate = useMemo(() => new Date().toLocaleDateString("en-IN"), []);
   const blocks = useMemo(
