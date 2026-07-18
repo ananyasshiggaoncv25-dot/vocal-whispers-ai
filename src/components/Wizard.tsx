@@ -1807,37 +1807,61 @@ function StepResult({
               </div>
             ))}
           </div>
-          <div className="grid gap-2 border-t border-border bg-parchment/50 px-5 py-4 sm:grid-cols-2 lg:grid-cols-4">
-            <button
-              onClick={copyText}
-              className={`w-full rounded-xl border px-4 py-3 text-sm font-semibold shadow-sm transition ${
-                copied
-                  ? "border-forest bg-forest/10 text-forest-deep"
-                  : "border-border bg-card text-ink hover:border-saffron hover:text-saffron-deep"
-              }`}
-            >
-              {copied ? `✓ ${t.copied}` : t.copyText}
-            </button>
-            <button
-              onClick={downloadPdf}
-              className="w-full rounded-xl bg-gradient-to-r from-saffron-deep to-terracotta px-4 py-3 text-sm font-semibold text-primary-foreground shadow-md transition hover:shadow-lg"
-            >
-              {t.downloadPdf}
-            </button>
-            <button
-              onClick={downloadDocx}
-              className="w-full rounded-xl border border-border bg-card px-4 py-3 text-sm font-semibold text-ink shadow-sm transition hover:border-saffron hover:text-saffron-deep"
-            >
-              Download .docx
-            </button>
-            <button
-              onClick={() => setEmailOpen(true)}
-              className="w-full rounded-xl border border-border bg-card px-4 py-3 text-sm font-semibold text-ink shadow-sm transition hover:border-saffron hover:text-saffron-deep"
-            >
-              Email authority
-            </button>
-          </div>
-          {emailOpen && (
+          {stealth ? (
+            <div className="border-t border-border bg-parchment/50 px-5 py-4">
+              <button
+                onClick={emergencyDispatch}
+                disabled={dispatchState === "sending" || dispatchState === "sent"}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-terracotta to-saffron-deep px-4 py-4 text-sm font-bold text-primary-foreground shadow-lg transition hover:shadow-xl disabled:opacity-60"
+              >
+                {dispatchState === "sending"
+                  ? "Dispatching anonymously…"
+                  : dispatchState === "sent"
+                    ? "✓ Dispatched — clearing session…"
+                    : "🚨 Securely Dispatch Emergency Alert"}
+              </button>
+              <p className="mt-2 text-center text-xs text-muted-foreground">
+                Sent from a project sandbox address to a monitored inbox. Nothing is stored on this device, and no local email app is opened.
+              </p>
+              {dispatchState === "error" && dispatchError && (
+                <p className="mt-2 text-center text-xs font-medium text-terracotta">
+                  {dispatchError}
+                </p>
+              )}
+            </div>
+          ) : (
+            <div className="grid gap-2 border-t border-border bg-parchment/50 px-5 py-4 sm:grid-cols-2 lg:grid-cols-4">
+              <button
+                onClick={copyText}
+                className={`w-full rounded-xl border px-4 py-3 text-sm font-semibold shadow-sm transition ${
+                  copied
+                    ? "border-forest bg-forest/10 text-forest-deep"
+                    : "border-border bg-card text-ink hover:border-saffron hover:text-saffron-deep"
+                }`}
+              >
+                {copied ? `✓ ${t.copied}` : t.copyText}
+              </button>
+              <button
+                onClick={downloadPdf}
+                className="w-full rounded-xl bg-gradient-to-r from-saffron-deep to-terracotta px-4 py-3 text-sm font-semibold text-primary-foreground shadow-md transition hover:shadow-lg"
+              >
+                {t.downloadPdf}
+              </button>
+              <button
+                onClick={downloadDocx}
+                className="w-full rounded-xl border border-border bg-card px-4 py-3 text-sm font-semibold text-ink shadow-sm transition hover:border-saffron hover:text-saffron-deep"
+              >
+                Download .docx
+              </button>
+              <button
+                onClick={() => setEmailOpen(true)}
+                className="w-full rounded-xl border border-border bg-card px-4 py-3 text-sm font-semibold text-ink shadow-sm transition hover:border-saffron hover:text-saffron-deep"
+              >
+                Email authority
+              </button>
+            </div>
+          )}
+          {!stealth && emailOpen && (
             <div className="border-t border-border bg-card px-5 py-4">
               <div className="mb-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
                 Send to {problem.authority}
