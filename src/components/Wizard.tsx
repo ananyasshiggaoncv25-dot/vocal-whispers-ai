@@ -1707,6 +1707,35 @@ function StepResult({
     setEmailOpen(false);
   }
 
+  async function emergencyDispatch() {
+    setDispatchState("sending");
+    setDispatchError(null);
+    try {
+      const res = await fetch("/api/emergency-dispatch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          caseTitle: problem.title,
+          caseDescription: state.description,
+          currentSelectedLegalAct: state.legalAct || extractLegalAct(problem.rights) || problem.title,
+          authority: problem.authority,
+        }),
+      });
+      if (!res.ok) {
+        const j = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(j.error || `Dispatch failed (${res.status})`);
+      }
+      setDispatchState("sent");
+      // Immediately purge state and hard-redirect after a brief confirmation.
+      setTimeout(() => quickExit(), 1500);
+    } catch (err) {
+      setDispatchState("error");
+      setDispatchError(err instanceof Error ? err.message : "Dispatch failed");
+    }
+  }
+
+
+
   return (
     <section className="space-y-6">
       <div className="flex items-center justify-between">
