@@ -708,12 +708,14 @@ function Landing({
               <button
                 key={p.id}
                 onClick={() => onPick(p.id)}
-                className="panel-earthy group relative overflow-hidden rounded-2xl p-6 text-left transition hover:-translate-y-1"
+                className="panel-earthy group relative overflow-hidden rounded-2xl border-2 border-transparent p-6 text-left ring-1 ring-border transition-all duration-200 hover:-translate-y-1 hover:border-saffron hover:shadow-[0_8px_28px_-8px_oklch(0.62_0.19_42/0.35)] hover:ring-saffron/40"
               >
-                <div className="mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-parchment to-ivory text-3xl ring-1 ring-border">
-                  {p.emoji}
+                <div className="mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-parchment to-ivory text-saffron-deep ring-1 ring-border transition-colors group-hover:from-saffron/15 group-hover:to-gold/10 group-hover:text-saffron-deep">
+                  <ProfileIcon id={p.id} />
                 </div>
-                <div className="font-display text-xl text-ink">{info.title}</div>
+                <div className="font-display text-xl text-ink transition-colors group-hover:text-saffron-deep">
+                  {info.title}
+                </div>
                 <div className="mt-1 text-sm text-muted-foreground">{info.sub}</div>
                 <div className="mt-4 text-sm font-medium text-saffron-deep opacity-0 transition group-hover:opacity-100">
                   {t.continue} →
@@ -724,12 +726,18 @@ function Landing({
         </div>
       </div>
 
-      {/* FAQ */}
-      <FAQ lang={lang} />
-    </section>
-
-  );
-}
+      {/* Made in India — trust marker */}
+      <div className="flex flex-col items-center gap-3 pt-6 text-center">
+        <img
+          src={makeInIndiaAsset.url}
+          alt="Make in India"
+          loading="lazy"
+          className="h-24 w-auto opacity-90 sm:h-28"
+        />
+        <p className="text-xs uppercase tracking-[0.25em] text-muted-foreground">
+          Proudly built in India · for India
+        </p>
+      </div>
 
 /* ---------- FAQ (translated on the fly for all 22 languages) ---------- */
 
