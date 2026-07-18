@@ -583,6 +583,35 @@ function ProgressBar({ step, total, t }: { step: number; total: number; t: Strin
 
 /* ---------- Landing (Step 1) ---------- */
 
+function ProfileIcon({ id }: { id: string }) {
+  const common = "h-8 w-8";
+  if (id === "youth") {
+    return (
+      <svg viewBox="0 0 24 24" className={common} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M22 10 12 5 2 10l10 5 10-5z" />
+        <path d="M6 12v5c3 2 9 2 12 0v-5" />
+        <path d="M22 10v6" />
+      </svg>
+    );
+  }
+  if (id === "adult") {
+    return (
+      <svg viewBox="0 0 24 24" className={common} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <circle cx="12" cy="7.5" r="3.5" />
+        <path d="M4.5 20c1.5-4 5-6 7.5-6s6 2 7.5 6" />
+      </svg>
+    );
+  }
+  // senior
+  return (
+    <svg viewBox="0 0 24 24" className={common} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="10" cy="6.5" r="3" />
+      <path d="M6 20c.5-4 2.5-6 4-6s3.5 2 4 6" />
+      <path d="M17 8v13M14 12h6" />
+    </svg>
+  );
+}
+
 function Landing({
   t, lang, onLang, onPick,
 }: {
