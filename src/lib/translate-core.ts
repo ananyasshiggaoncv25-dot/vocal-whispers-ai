@@ -70,26 +70,48 @@ export async function translateStrings(
   apiKey: string,
 ): Promise<string[]> {
   if (lang === "en" || texts.length === 0) return texts;
-  const CHUNK = 15;
+  const CHUNK = 8;
   const out: string[] = [];
+  let batchFails = 0;
+  let itemFails = 0;
   for (let i = 0; i < texts.length; i += CHUNK) {
     const slice = texts.slice(i, i + CHUNK);
-    let translated: string[];
-    try {
-      translated = await translateBatchOnce(slice, lang, apiKey);
-    } catch {
-      translated = await Promise.all(
-        slice.map(async (s) => {
+    let translated: string[] | null = null;
+    for (let attempt = 0; attempt < 3 && !translated; attempt++) {
+      try {
+        translated = await translateBatchOnce(slice, lang, apiKey);
+      } catch (e) {
+        if (attempt === 2) {
+          batchFails++;
+          if (batchFails <= 3) console.warn(`    batch fail [${lang}] @${i}: ${(e as Error).message}`);
+        }
+        await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
+      }
+    }
+    if (!translated) {
+      translated = [];
+      for (const s of slice) {
+        let one: string | null = null;
+        for (let a = 0; a < 3 && !one; a++) {
           try {
-            const [one] = await translateBatchOnce([s], lang, apiKey);
-            return one ?? s;
+            const [r] = await translateBatchOnce([s], lang, apiKey);
+            one = r;
           } catch {
-            return s;
+            await new Promise((r) => setTimeout(r, 700 * (a + 1)));
           }
-        }),
-      );
+        }
+        if (!one) {
+          itemFails++;
+          one = s;
+        }
+        translated.push(one);
+      }
     }
     out.push(...translated);
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  if (batchFails || itemFails) {
+    console.warn(`  [${lang}] batch failures=${batchFails}, item failures=${itemFails}`);
   }
   return out;
 }
