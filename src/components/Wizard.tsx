@@ -1394,6 +1394,7 @@ function StepDescribe({
             type="text"
             value={state.fullName}
             onChange={(e) => onChange({ fullName: e.target.value })}
+            {...privacyAttrs}
             placeholder={t.namePh}
             className="w-full rounded-xl border border-border bg-parchment/50 px-4 py-3 text-[15px] text-ink placeholder:text-muted-foreground focus:border-saffron focus:bg-card focus:outline-none focus:ring-2 focus:ring-saffron/30"
           />
@@ -1404,6 +1405,7 @@ function StepDescribe({
               type="tel"
               value={state.senderPhone}
               onChange={(e) => onChange({ senderPhone: e.target.value })}
+              {...privacyAttrs}
               placeholder="+91 98xxx xxxxx"
               className="w-full rounded-xl border border-border bg-parchment/50 px-4 py-3 text-[15px] text-ink placeholder:text-muted-foreground focus:border-saffron focus:bg-card focus:outline-none focus:ring-2 focus:ring-saffron/30"
             />
@@ -1413,6 +1415,7 @@ function StepDescribe({
               type="text"
               value={state.senderAddress}
               onChange={(e) => onChange({ senderAddress: e.target.value })}
+              {...privacyAttrs}
               placeholder="City, State, PIN"
               className="w-full rounded-xl border border-border bg-parchment/50 px-4 py-3 text-[15px] text-ink placeholder:text-muted-foreground focus:border-saffron focus:bg-card focus:outline-none focus:ring-2 focus:ring-saffron/30"
             />
@@ -1423,6 +1426,7 @@ function StepDescribe({
             type="text"
             value={state.opposing}
             onChange={(e) => onChange({ opposing: e.target.value })}
+            {...privacyAttrs}
             placeholder={t.againstPh}
             className="w-full rounded-xl border border-border bg-parchment/50 px-4 py-3 text-[15px] text-ink placeholder:text-muted-foreground focus:border-saffron focus:bg-card focus:outline-none focus:ring-2 focus:ring-saffron/30"
           />
@@ -1432,6 +1436,7 @@ function StepDescribe({
             type="text"
             value={state.opposingAddress}
             onChange={(e) => onChange({ opposingAddress: e.target.value })}
+            {...privacyAttrs}
             placeholder="Their office / registered address"
             className="w-full rounded-xl border border-border bg-parchment/50 px-4 py-3 text-[15px] text-ink placeholder:text-muted-foreground focus:border-saffron focus:bg-card focus:outline-none focus:ring-2 focus:ring-saffron/30"
           />
@@ -1441,6 +1446,7 @@ function StepDescribe({
             <textarea
               value={state.description}
               onChange={(e) => onChange({ description: e.target.value })}
+              {...privacyAttrs}
               placeholder={t.describePh}
               rows={6}
               className="w-full resize-none rounded-xl border border-border bg-parchment/50 px-4 py-3 pr-14 text-[15px] leading-relaxed text-ink placeholder:text-muted-foreground focus:border-saffron focus:bg-card focus:outline-none focus:ring-2 focus:ring-saffron/30"
