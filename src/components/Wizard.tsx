@@ -20,6 +20,8 @@ import {
   type Strings,
 } from "@/lib/wizard-data";
 import { translateStrings } from "@/lib/offline-translations";
+import { isStealthCase, quickExit } from "@/lib/stealth";
+import makeInIndiaAsset from "@/assets/make-in-india.png.asset.json";
 
 type SolutionStep = {
   title: string;
