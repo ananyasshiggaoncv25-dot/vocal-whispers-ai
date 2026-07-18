@@ -1342,6 +1342,11 @@ function StepDescribe({
   const [listening, setListening] = useState(false);
   const recRef = useRef<unknown>(null);
   const suggestions = useMemo(() => suggestionsFor(problem), [problem]);
+  const stealth = isStealthCase(problem.id);
+  const privacyAttrs = stealth
+    ? { autoComplete: "off", autoCapitalize: "off", spellCheck: false, autoCorrect: "off" as const }
+    : {};
+
 
   function toggleMic() {
     const w = window as unknown as {
