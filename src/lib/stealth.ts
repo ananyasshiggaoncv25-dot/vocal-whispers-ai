@@ -7,9 +7,10 @@
  * redirects to a neutral site.
  */
 export const STEALTH_CASE_IDS: ReadonlySet<string> = new Set([
-  "anonymous-dv-act-help",       // Domestic Violence / Spousal Abuse
-  "icc-workplace-harassment",    // Workplace Sexual Harassment (POSH)
-  "anti-ragging-ugc-complaint",  // Campus Ragging / Discrimination
+  "anonymous-dv-act-help",          // Domestic Violence / Spousal Abuse
+  "icc-workplace-harassment",       // Workplace Sexual Harassment (POSH)
+  "anti-ragging-ugc-complaint",     // Campus Ragging / Discrimination
+  "bribe-demand-property-clearance", // Whistleblowing / Corruption reporting
 ]);
 
 export function isStealthCase(problemId: string | null | undefined): boolean {
