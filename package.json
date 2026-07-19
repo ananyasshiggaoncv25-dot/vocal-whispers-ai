@@ -5,12 +5,14 @@
   "type": "module",
   "scripts": {
     "dev": "vite dev",
+    "prebuild": "bun run validate:translations",
     "build": "vite build",
-    "build:dev": "vite build --mode development",
+    "build:dev": "bun run validate:translations && vite build --mode development",
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "build:translations": "bun run scripts/build-translations.mjs"
+    "build:translations": "bun run scripts/build-translations.mjs",
+    "validate:translations": "bun run scripts/validate-translations.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
