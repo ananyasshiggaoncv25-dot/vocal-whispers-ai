@@ -111,13 +111,10 @@ const targetLangs = LANGUAGES.map((l) => l.value).filter((l) => l !== "en");
 
 console.log(`Translating ${englishStrings.length} strings into ${targetLangs.length} languages...`);
 
-const existing = existsSync(OUT) ? JSON.parse(readFileSync(OUT, "utf8")) : {};
-const output = { ...existing };
-
 const SLICE = 150; // strings per checkpoint save
 
 for (const lang of targetLangs) {
-  const bucket = output[lang] ?? {};
+  const bucket = readBucket(lang);
   let missing = englishStrings.filter((s) => !bucket[s]);
   if (missing.length === 0) {
     console.log(`  [${lang}] up to date (${Object.keys(bucket).length})`);
@@ -131,8 +128,7 @@ for (const lang of targetLangs) {
       const tr = translated[k];
       if (tr && tr.trim() && tr !== src) bucket[src] = tr;
     });
-    output[lang] = bucket;
-    writeFileSync(OUT, JSON.stringify(output, null, 2));
+    writeBucket(lang, bucket);
     console.log(`  [${lang}] checkpoint ${Math.min(i + SLICE, missing.length)}/${missing.length} (saved ${Object.keys(bucket).length})`);
   }
   console.log(`  [${lang}] done (${Object.keys(bucket).length} total)`);
