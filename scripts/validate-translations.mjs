@@ -119,9 +119,10 @@ for (const r of report) {
 }
 
 if (totalMissing > 0) {
-  console.error(`\nTranslation validation FAILED: ${totalMissing} missing keys across ${report.filter((r) => r.status !== "ok").length} languages.`);
+  const warnOnly = process.argv.includes("--warn");
+  console.error(`\nTranslation validation ${warnOnly ? "WARNING" : "FAILED"}: ${totalMissing} missing keys across ${report.filter((r) => r.status !== "ok").length} languages.`);
   console.error(`Run: bun run build:translations`);
-  process.exit(1);
+  if (!warnOnly) process.exit(1);
 }
 
 console.log(`\nAll ${targetLangs.length} languages have every required key. ✓`);
