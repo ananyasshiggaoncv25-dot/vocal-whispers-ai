@@ -756,17 +756,22 @@ function Landing({
       </div>
 
       {/* Made in India — trust marker */}
-      <div className="flex flex-col items-center gap-3 pt-6 text-center">
-        <img
-          src={makeInIndiaAsset.url}
-          alt="Make in India"
-          loading="lazy"
-          className="h-24 w-auto opacity-90 sm:h-28"
-        />
-        <p className="text-xs uppercase tracking-[0.25em] text-muted-foreground">
+      <div className="relative flex flex-col items-center gap-4 py-10 text-center">
+        <div className="pointer-events-none absolute inset-x-0 top-1/2 -z-10 h-40 -translate-y-1/2 bg-[radial-gradient(ellipse_at_center,theme(colors.primary/15),transparent_70%)]" />
+        <div className="group relative">
+          <div className="absolute -inset-3 rounded-full bg-gradient-to-tr from-primary/25 via-accent/25 to-primary/25 opacity-60 blur-2xl transition duration-500 group-hover:opacity-90" />
+          <img
+            src={makeInIndiaAsset.url}
+            alt="Premium Quality — Made in India"
+            loading="lazy"
+            className="relative h-40 w-auto drop-shadow-[0_10px_30px_rgba(0,0,0,0.15)] transition-transform duration-500 hover:scale-105 sm:h-48 md:h-56"
+          />
+        </div>
+        <p className="text-sm font-semibold uppercase tracking-[0.3em] text-foreground/80">
           Proudly built in India · for India
         </p>
       </div>
+
 
       {/* FAQ */}
       <FAQ lang={lang} />
