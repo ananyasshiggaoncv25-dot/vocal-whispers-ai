@@ -19,7 +19,19 @@ import { translateStrings } from "../src/lib/translate-core.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, "..");
-const OUT = join(ROOT, "src/data/translations.json");
+const DATA_DIR = join(ROOT, "src/data");
+const outPath = (lang) => join(DATA_DIR, `${lang}.json`);
+function readBucket(lang) {
+  const p = outPath(lang);
+  if (!existsSync(p)) return {};
+  try {
+    const raw = readFileSync(p, "utf8").trim();
+    return raw ? JSON.parse(raw) : {};
+  } catch { return {}; }
+}
+function writeBucket(lang, bucket) {
+  writeFileSync(outPath(lang), JSON.stringify(bucket, null, 2));
+}
 
 const apiKey = process.env.LOVABLE_API_KEY;
 if (!apiKey) {
