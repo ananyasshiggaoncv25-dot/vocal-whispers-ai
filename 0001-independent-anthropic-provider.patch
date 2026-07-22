@@ -1,0 +1,431 @@
+From ace2456f29fbacfc116abf0f49cb5af8816b579d Mon Sep 17 00:00:00 2001
+From: "Claude (draft branch)" <assistant@anthropic.local>
+Date: Wed, 22 Jul 2026 17:35:20 +0000
+Subject: [PATCH] feat: replace Lovable AI gateway with direct Anthropic API,
+ Resend direct dispatch
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Removes the app's dependency on LOVABLE_API_KEY entirely, so it can run
+fully independently of the original Lovable project/account.
+
+- New src/lib/anthropic.ts: shared helper calling api.anthropic.com/v1/messages
+  directly (claude-haiku-4-5-20251001 by default — fast/cheap, well suited
+  to this app's structured JSON + short-document generation).
+- solutions.ts, generate.ts, translate-core.ts: swapped their local
+  Lovable gateway callers for the shared Anthropic helper.
+- emergency-dispatch.ts: now calls Resend's public API
+  (api.resend.com/emails) directly instead of proxying through Lovable's
+  connector-gateway. Only RESEND_API_KEY is needed now, not a Lovable key.
+- .env.example updated: ANTHROPIC_API_KEY (required), RESEND_API_KEY and
+  EMERGENCY_TO_EMAIL (optional, stealth dispatch only).
+- build-translations.mjs, tt.mjs: updated to match the new env var and
+  translateStrings/translateBatchOnce signatures (apiKey param removed,
+  each call reads ANTHROPIC_API_KEY internally now).
+
+Typechecked clean (tsc --noEmit). No remaining references to
+LOVABLE_API_KEY or *.lovable.dev in src/ or scripts/.
+---
+ .env.example                         | 16 ++++++++-
+ scripts/build-translations.mjs       | 13 ++++---
+ scripts/tt.mjs                       |  2 +-
+ src/lib/anthropic.ts                 | 52 ++++++++++++++++++++++++++++
+ src/lib/translate-core.ts            | 32 ++++-------------
+ src/routes/api/emergency-dispatch.ts | 18 +++++-----
+ src/routes/api/generate.ts           | 29 +++-------------
+ src/routes/api/solutions.ts          | 25 ++-----------
+ src/routes/api/translate.ts          |  7 ++--
+ 9 files changed, 101 insertions(+), 93 deletions(-)
+ create mode 100644 src/lib/anthropic.ts
+
+diff --git a/.env.example b/.env.example
+index d086f06..0529d63 100644
+--- a/.env.example
++++ b/.env.example
+@@ -1 +1,15 @@
+-LOVABLE_API_KEY=
++# Copy this file to .env and fill in real values. Never commit .env itself.
++
++# Required for AI-powered features: solutions, letter generation, translation
++# Get one at https://console.anthropic.com (Settings -> API Keys)
++ANTHROPIC_API_KEY=
++
++# Optional: only needed for the emergency-dispatch (stealth mode) email
++# feature. Get one at https://resend.com. Without it, dispatch returns a
++# clear "not configured" error instead of crashing.
++RESEND_API_KEY=
++
++# Optional: destination inbox for emergency-dispatch. Without a verified
++# Resend domain, sandbox mode only delivers to your own Resend account
++# email regardless of this value.
++EMERGENCY_TO_EMAIL=
+diff --git a/scripts/build-translations.mjs b/scripts/build-translations.mjs
+index 09435ec..26d27d3 100644
+--- a/scripts/build-translations.mjs
++++ b/scripts/build-translations.mjs
+@@ -7,10 +7,10 @@
+  * src/data/translations.json for offline lookup.
+  *
+  * Usage:
+- *   LOVABLE_API_KEY=... bun run scripts/build-translations.mjs
++ *   ANTHROPIC_API_KEY=... bun run scripts/build-translations.mjs
+  *
+- * Expensive — hits the AI gateway thousands of times. Run once and commit
+- * the resulting JSON.
++ * Expensive — hits the Anthropic API thousands of times. Run once and
++ * commit the resulting JSON.
+  */
+ import { readFileSync, writeFileSync, existsSync } from "node:fs";
+ import { fileURLToPath } from "node:url";
+@@ -33,9 +33,8 @@ function writeBucket(lang, bucket) {
+   writeFileSync(outPath(lang), JSON.stringify(bucket, null, 2));
+ }
+ 
+-const apiKey = process.env.LOVABLE_API_KEY;
+-if (!apiKey) {
+-  console.error("Missing LOVABLE_API_KEY env var.");
++if (!process.env.ANTHROPIC_API_KEY) {
++  console.error("Missing ANTHROPIC_API_KEY env var.");
+   process.exit(1);
+ }
+ 
+@@ -123,7 +122,7 @@ for (const lang of targetLangs) {
+   console.log(`  [${lang}] translating ${missing.length} missing strings...`);
+   for (let i = 0; i < missing.length; i += SLICE) {
+     const slice = missing.slice(i, i + SLICE);
+-    const translated = await translateStrings(slice, lang, apiKey);
++    const translated = await translateStrings(slice, lang);
+     slice.forEach((src, k) => {
+       const tr = translated[k];
+       if (tr && tr.trim() && tr !== src) bucket[src] = tr;
+diff --git a/scripts/tt.mjs b/scripts/tt.mjs
+index 7a39f93..29b80ac 100644
+--- a/scripts/tt.mjs
++++ b/scripts/tt.mjs
+@@ -1,5 +1,5 @@
+ import { translateBatchOnce } from "../src/lib/translate-core.ts";
+ try {
+-  const r = await translateBatchOnce(["Hello world","File RTI online","Cyber fraud complaint"], "te", process.env.LOVABLE_API_KEY);
++  const r = await translateBatchOnce(["Hello world","File RTI online","Cyber fraud complaint"], "te");
+   console.log("OK", r);
+ } catch(e) { console.log("ERR", e.message); }
+diff --git a/src/lib/anthropic.ts b/src/lib/anthropic.ts
+new file mode 100644
+index 0000000..29d80c5
+--- /dev/null
++++ b/src/lib/anthropic.ts
+@@ -0,0 +1,52 @@
++/**
++ * Shared helper for calling the Anthropic API directly, replacing the
++ * Lovable AI gateway (ai.gateway.lovable.dev) used previously. Requires
++ * ANTHROPIC_API_KEY to be set (see .env.example).
++ *
++ * Docs: https://docs.claude.com/en/api/messages
++ */
++
++const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
++const ANTHROPIC_VERSION = "2023-06-01";
++
++// Fast + inexpensive model — well suited to the structured JSON / short
++// document generation this app needs. Swap to a larger model here if
++// output quality needs improving later.
++const DEFAULT_MODEL = "claude-haiku-4-5-20251001";
++
++export async function callClaude(
++  prompt: string,
++  system: string,
++  opts?: { model?: string; maxTokens?: number },
++): Promise<string> {
++  const key = process.env.ANTHROPIC_API_KEY;
++  if (!key) throw new Error("ANTHROPIC_API_KEY missing");
++
++  const res = await fetch(ANTHROPIC_URL, {
++    method: "POST",
++    headers: {
++      "x-api-key": key,
++      "anthropic-version": ANTHROPIC_VERSION,
++      "Content-Type": "application/json",
++    },
++    body: JSON.stringify({
++      model: opts?.model ?? DEFAULT_MODEL,
++      max_tokens: opts?.maxTokens ?? 2048,
++      system,
++      messages: [{ role: "user", content: prompt }],
++    }),
++  });
++
++  if (!res.ok) {
++    const text = await res.text().catch(() => "");
++    // Preserve "Gateway <status>" prefix so existing route error-status
++    // mapping (429 -> rate limited, 402 -> billing) keeps working unchanged.
++    throw new Error(`Gateway ${res.status}: ${text.slice(0, 300)}`);
++  }
++
++  const json = (await res.json()) as {
++    content?: { type: string; text?: string }[];
++  };
++  const block = json.content?.find((c) => c.type === "text");
++  return block?.text?.trim() || "";
++}
+diff --git a/src/lib/translate-core.ts b/src/lib/translate-core.ts
+index c221152..b476587 100644
+--- a/src/lib/translate-core.ts
++++ b/src/lib/translate-core.ts
+@@ -1,8 +1,9 @@
+ /**
+  * Core translation logic shared by /api/translate and the offline build script.
+- * Calls the Lovable AI Gateway to translate English strings into any of the
++ * Calls the Anthropic API to translate English strings into any of the
+  * 22 supported Indian languages, in batches with per-item retry fallback.
+  */
++import { callClaude } from "@/lib/anthropic";
+ 
+ export const LANG_NAME: Record<string, string> = {
+   en: "English", hi: "Hindi", bn: "Bengali", te: "Telugu", mr: "Marathi",
+@@ -12,25 +13,8 @@ export const LANG_NAME: Record<string, string> = {
+   ks: "Kashmiri", sa: "Sanskrit", doi: "Dogri", mni: "Manipuri", brx: "Bodo",
+ };
+ 
+-async function callGateway(prompt: string, apiKey: string): Promise<string> {
+-  const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+-    method: "POST",
+-    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+-    body: JSON.stringify({
+-      model: "google/gemini-3-flash-preview",
+-      messages: [
+-        { role: "system", content: "You translate short legal/administrative phrases for Indian citizens. Output ONLY the requested JSON — no markdown, no commentary." },
+-        { role: "user", content: prompt },
+-      ],
+-    }),
+-  });
+-  if (!res.ok) {
+-    const t = await res.text().catch(() => "");
+-    throw new Error(`Gateway ${res.status}: ${t.slice(0, 200)}`);
+-  }
+-  const j = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+-  return j.choices?.[0]?.message?.content?.trim() || "";
+-}
++const TRANSLATE_SYSTEM_PROMPT =
++  "You translate short legal/administrative phrases for Indian citizens. Output ONLY the requested JSON — no markdown, no commentary.";
+ 
+ function extractJson(raw: string): unknown {
+   let s = raw.trim();
+@@ -44,7 +28,6 @@ function extractJson(raw: string): unknown {
+ export async function translateBatchOnce(
+   texts: string[],
+   lang: string,
+-  apiKey: string,
+ ): Promise<string[]> {
+   if (lang === "en" || texts.length === 0) return texts;
+   const target = LANG_NAME[lang] ?? "English";
+@@ -52,7 +35,7 @@ export async function translateBatchOnce(
+ 
+ Input:
+ ${JSON.stringify(texts)}`;
+-  const raw = await callGateway(prompt, apiKey);
++  const raw = await callClaude(prompt, TRANSLATE_SYSTEM_PROMPT);
+   const arr = extractJson(raw);
+   if (!Array.isArray(arr) || arr.length !== texts.length) {
+     throw new Error("Translation array shape mismatch");
+@@ -67,7 +50,6 @@ ${JSON.stringify(texts)}`;
+ export async function translateStrings(
+   texts: string[],
+   lang: string,
+-  apiKey: string,
+ ): Promise<string[]> {
+   if (lang === "en" || texts.length === 0) return texts;
+   const CHUNK = 8;
+@@ -79,7 +61,7 @@ export async function translateStrings(
+     let translated: string[] | null = null;
+     for (let attempt = 0; attempt < 3 && !translated; attempt++) {
+       try {
+-        translated = await translateBatchOnce(slice, lang, apiKey);
++        translated = await translateBatchOnce(slice, lang);
+       } catch (e) {
+         if (attempt === 2) {
+           batchFails++;
+@@ -94,7 +76,7 @@ export async function translateStrings(
+         let one: string | null = null;
+         for (let a = 0; a < 3 && !one; a++) {
+           try {
+-            const [r] = await translateBatchOnce([s], lang, apiKey);
++            const [r] = await translateBatchOnce([s], lang);
+             one = r;
+           } catch {
+             await new Promise((r) => setTimeout(r, 700 * (a + 1)));
+diff --git a/src/routes/api/emergency-dispatch.ts b/src/routes/api/emergency-dispatch.ts
+index f6a151e..00a4e32 100644
+--- a/src/routes/api/emergency-dispatch.ts
++++ b/src/routes/api/emergency-dispatch.ts
+@@ -8,9 +8,11 @@ import { createFileRoute } from "@tanstack/react-router";
+  * to a configured helpline/team inbox. The user's personal email account is
+  * never involved — no trace in a personal Sent folder.
+  *
+- * Uses the Resend testing sandbox: from = onboarding@resend.dev (delivers
+- * only to the Resend account owner until a custom domain is verified).
+- * The destination inbox is configured via the EMERGENCY_TO_EMAIL secret.
++ * Calls Resend's API directly (https://api.resend.com) — no Lovable
++ * dependency. Uses the Resend testing sandbox: from = onboarding@resend.dev
++ * (delivers only to the Resend account owner until a custom domain is
++ * verified). The destination inbox is configured via the EMERGENCY_TO_EMAIL
++ * secret.
+  */
+ 
+ type Body = {
+@@ -20,7 +22,7 @@ type Body = {
+   authority?: string;
+ };
+ 
+-const GATEWAY_URL = "https://connector-gateway.lovable.dev/resend";
++const RESEND_URL = "https://api.resend.com/emails";
+ 
+ function escapeHtml(s: string): string {
+   return s
+@@ -36,9 +38,8 @@ export const Route = createFileRoute("/api/emergency-dispatch")({
+     handlers: {
+       POST: async ({ request }) => {
+         try {
+-          const lovableKey = process.env.LOVABLE_API_KEY;
+           const resendKey = process.env.RESEND_API_KEY;
+-          if (!lovableKey || !resendKey) {
++          if (!resendKey) {
+             return Response.json(
+               { error: "Email service not configured. Please contact support." },
+               { status: 500 },
+@@ -76,12 +77,11 @@ export const Route = createFileRoute("/api/emergency-dispatch")({
+ <p style="margin-top:24px;color:#777;font-size:12px">Sent via Resend sandbox (onboarding@resend.dev). Configure a verified domain and EMERGENCY_TO_EMAIL to route this directly to a helpline / NGO inbox.</p>
+ </body></html>`;
+ 
+-          const res = await fetch(`${GATEWAY_URL}/emails`, {
++          const res = await fetch(RESEND_URL, {
+             method: "POST",
+             headers: {
+               "Content-Type": "application/json",
+-              Authorization: `Bearer ${lovableKey}`,
+-              "X-Connection-Api-Key": resendKey,
++              Authorization: `Bearer ${resendKey}`,
+             },
+             body: JSON.stringify({
+               from: "Nyayify Stealth <onboarding@resend.dev>",
+diff --git a/src/routes/api/generate.ts b/src/routes/api/generate.ts
+index 67f6967..0a50939 100644
+--- a/src/routes/api/generate.ts
++++ b/src/routes/api/generate.ts
+@@ -1,4 +1,5 @@
+ import { createFileRoute } from "@tanstack/react-router";
++import { callClaude } from "@/lib/anthropic";
+ 
+ // PRIVACY: This endpoint intentionally does NOT accept the applicant's name,
+ // address, contact, or the opposing party's name. Only the issue category and
+@@ -73,30 +74,8 @@ STRICT FORMATTING RULES — follow exactly:
+ 6. If the citizen's account is empty, still make the letter matter-specific by referring to the exact problem ("${b.problemTitle}") in the subject and body — never write a generic complaint.`;
+ }
+ 
+-async function callGateway(prompt: string): Promise<string> {
+-  const key = process.env.LOVABLE_API_KEY;
+-  if (!key) throw new Error("LOVABLE_API_KEY missing");
+-  const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+-    method: "POST",
+-    headers: {
+-      Authorization: `Bearer ${key}`,
+-      "Content-Type": "application/json",
+-    },
+-    body: JSON.stringify({
+-      model: "google/gemini-3-flash-preview",
+-      messages: [
+-        { role: "system", content: "You draft official Indian legal/administrative applications for ordinary citizens. Output plain text only. Never invent personal names or addresses — always use the placeholder tokens the user provides." },
+-        { role: "user", content: prompt },
+-      ],
+-    }),
+-  });
+-  if (!res.ok) {
+-    const text = await res.text().catch(() => "");
+-    throw new Error(`Gateway ${res.status}: ${text.slice(0, 200)}`);
+-  }
+-  const json = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+-  return json.choices?.[0]?.message?.content?.trim() || "";
+-}
++const SYSTEM_PROMPT =
++  "You draft official Indian legal/administrative applications for ordinary citizens. Output plain text only. Never invent personal names or addresses — always use the placeholder tokens the user provides.";
+ 
+ export const Route = createFileRoute("/api/generate")({
+   server: {
+@@ -118,7 +97,7 @@ export const Route = createFileRoute("/api/generate")({
+           if (!body?.problemTitle || !body?.authority) {
+             return Response.json({ error: "Missing fields" }, { status: 400 });
+           }
+-          const letter = await callGateway(buildPrompt(body));
++          const letter = await callClaude(buildPrompt(body), SYSTEM_PROMPT);
+           if (!letter) return Response.json({ error: "Empty response" }, { status: 502 });
+           return Response.json({ letter });
+         } catch (err) {
+diff --git a/src/routes/api/solutions.ts b/src/routes/api/solutions.ts
+index e2b9b83..afa96b6 100644
+--- a/src/routes/api/solutions.ts
++++ b/src/routes/api/solutions.ts
+@@ -1,4 +1,5 @@
+ import { createFileRoute } from "@tanstack/react-router";
++import { callClaude } from "@/lib/anthropic";
+ 
+ type Body = {
+   profile: string;
+@@ -46,27 +47,7 @@ Rules:
+ - Language: ${lang}. Keep tone respectful and simple. NO markdown, NO code fences. Output ONLY the JSON object.`;
+ }
+ 
+-async function callGateway(prompt: string): Promise<string> {
+-  const key = process.env.LOVABLE_API_KEY;
+-  if (!key) throw new Error("LOVABLE_API_KEY missing");
+-  const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+-    method: "POST",
+-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+-    body: JSON.stringify({
+-      model: "google/gemini-3-flash-preview",
+-      messages: [
+-        { role: "system", content: "You return ONLY valid minified JSON. No prose, no markdown." },
+-        { role: "user", content: prompt },
+-      ],
+-    }),
+-  });
+-  if (!res.ok) {
+-    const text = await res.text().catch(() => "");
+-    throw new Error(`Gateway ${res.status}: ${text.slice(0, 200)}`);
+-  }
+-  const json = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+-  return json.choices?.[0]?.message?.content?.trim() || "";
+-}
++const SYSTEM_PROMPT = "You return ONLY valid minified JSON. No prose, no markdown.";
+ 
+ function extractJson(raw: string): unknown {
+   let s = raw.trim();
+@@ -86,7 +67,7 @@ export const Route = createFileRoute("/api/solutions")({
+           if (!body?.problemTitle) {
+             return Response.json({ error: "Missing problemTitle" }, { status: 400 });
+           }
+-          const raw = await callGateway(buildPrompt(body));
++          const raw = await callClaude(buildPrompt(body), SYSTEM_PROMPT);
+           if (!raw) return Response.json({ error: "Empty response" }, { status: 502 });
+           const parsed = extractJson(raw) as {
+             summary?: string;
+diff --git a/src/routes/api/translate.ts b/src/routes/api/translate.ts
+index 80a50e4..bc5d379 100644
+--- a/src/routes/api/translate.ts
++++ b/src/routes/api/translate.ts
+@@ -13,9 +13,10 @@ export const Route = createFileRoute("/api/translate")({
+             return Response.json({ error: "Missing texts or lang" }, { status: 400 });
+           }
+           if (body.texts.length === 0) return Response.json({ translations: [] });
+-          const apiKey = process.env.LOVABLE_API_KEY;
+-          if (!apiKey) return Response.json({ error: "LOVABLE_API_KEY missing" }, { status: 500 });
+-          const translations = await translateStrings(body.texts, body.lang, apiKey);
++          if (!process.env.ANTHROPIC_API_KEY) {
++            return Response.json({ error: "ANTHROPIC_API_KEY missing" }, { status: 500 });
++          }
++          const translations = await translateStrings(body.texts, body.lang);
+           return Response.json({ translations });
+         } catch (err) {
+           const msg = err instanceof Error ? err.message : "Unknown error";
+-- 
+2.43.0
+

@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { callClaude } from "@/lib/anthropic";
 
 // PRIVACY: This endpoint intentionally does NOT accept the applicant's name,
 // address, contact, or the opposing party's name. Only the issue category and
@@ -73,30 +74,8 @@ STRICT FORMATTING RULES — follow exactly:
 6. If the citizen's account is empty, still make the letter matter-specific by referring to the exact problem ("${b.problemTitle}") in the subject and body — never write a generic complaint.`;
 }
 
-async function callGateway(prompt: string): Promise<string> {
-  const key = process.env.LOVABLE_API_KEY;
-  if (!key) throw new Error("LOVABLE_API_KEY missing");
-  const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${key}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: "google/gemini-3-flash-preview",
-      messages: [
-        { role: "system", content: "You draft official Indian legal/administrative applications for ordinary citizens. Output plain text only. Never invent personal names or addresses — always use the placeholder tokens the user provides." },
-        { role: "user", content: prompt },
-      ],
-    }),
-  });
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`Gateway ${res.status}: ${text.slice(0, 200)}`);
-  }
-  const json = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-  return json.choices?.[0]?.message?.content?.trim() || "";
-}
+const SYSTEM_PROMPT =
+  "You draft official Indian legal/administrative applications for ordinary citizens. Output plain text only. Never invent personal names or addresses — always use the placeholder tokens the user provides.";
 
 export const Route = createFileRoute("/api/generate")({
   server: {
@@ -118,7 +97,7 @@ export const Route = createFileRoute("/api/generate")({
           if (!body?.problemTitle || !body?.authority) {
             return Response.json({ error: "Missing fields" }, { status: 400 });
           }
-          const letter = await callGateway(buildPrompt(body));
+          const letter = await callClaude(buildPrompt(body), SYSTEM_PROMPT);
           if (!letter) return Response.json({ error: "Empty response" }, { status: 502 });
           return Response.json({ letter });
         } catch (err) {

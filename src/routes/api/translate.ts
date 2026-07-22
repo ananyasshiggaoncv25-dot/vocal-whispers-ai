@@ -13,9 +13,10 @@ export const Route = createFileRoute("/api/translate")({
             return Response.json({ error: "Missing texts or lang" }, { status: 400 });
           }
           if (body.texts.length === 0) return Response.json({ translations: [] });
-          const apiKey = process.env.LOVABLE_API_KEY;
-          if (!apiKey) return Response.json({ error: "LOVABLE_API_KEY missing" }, { status: 500 });
-          const translations = await translateStrings(body.texts, body.lang, apiKey);
+          if (!process.env.ANTHROPIC_API_KEY) {
+            return Response.json({ error: "ANTHROPIC_API_KEY missing" }, { status: 500 });
+          }
+          const translations = await translateStrings(body.texts, body.lang);
           return Response.json({ translations });
         } catch (err) {
           const msg = err instanceof Error ? err.message : "Unknown error";

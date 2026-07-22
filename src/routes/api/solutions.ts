@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { callClaude } from "@/lib/anthropic";
 
 type Body = {
   profile: string;
@@ -46,27 +47,7 @@ Rules:
 - Language: ${lang}. Keep tone respectful and simple. NO markdown, NO code fences. Output ONLY the JSON object.`;
 }
 
-async function callGateway(prompt: string): Promise<string> {
-  const key = process.env.LOVABLE_API_KEY;
-  if (!key) throw new Error("LOVABLE_API_KEY missing");
-  const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: "google/gemini-3-flash-preview",
-      messages: [
-        { role: "system", content: "You return ONLY valid minified JSON. No prose, no markdown." },
-        { role: "user", content: prompt },
-      ],
-    }),
-  });
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`Gateway ${res.status}: ${text.slice(0, 200)}`);
-  }
-  const json = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-  return json.choices?.[0]?.message?.content?.trim() || "";
-}
+const SYSTEM_PROMPT = "You return ONLY valid minified JSON. No prose, no markdown.";
 
 function extractJson(raw: string): unknown {
   let s = raw.trim();
@@ -86,7 +67,7 @@ export const Route = createFileRoute("/api/solutions")({
           if (!body?.problemTitle) {
             return Response.json({ error: "Missing problemTitle" }, { status: 400 });
           }
-          const raw = await callGateway(buildPrompt(body));
+          const raw = await callClaude(buildPrompt(body), SYSTEM_PROMPT);
           if (!raw) return Response.json({ error: "Empty response" }, { status: 502 });
           const parsed = extractJson(raw) as {
             summary?: string;

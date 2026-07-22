@@ -1,8 +1,9 @@
 /**
  * Core translation logic shared by /api/translate and the offline build script.
- * Calls the Lovable AI Gateway to translate English strings into any of the
+ * Calls the Anthropic API to translate English strings into any of the
  * 22 supported Indian languages, in batches with per-item retry fallback.
  */
+import { callClaude } from "@/lib/anthropic";
 
 export const LANG_NAME: Record<string, string> = {
   en: "English", hi: "Hindi", bn: "Bengali", te: "Telugu", mr: "Marathi",
@@ -12,25 +13,8 @@ export const LANG_NAME: Record<string, string> = {
   ks: "Kashmiri", sa: "Sanskrit", doi: "Dogri", mni: "Manipuri", brx: "Bodo",
 };
 
-async function callGateway(prompt: string, apiKey: string): Promise<string> {
-  const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: "google/gemini-3-flash-preview",
-      messages: [
-        { role: "system", content: "You translate short legal/administrative phrases for Indian citizens. Output ONLY the requested JSON — no markdown, no commentary." },
-        { role: "user", content: prompt },
-      ],
-    }),
-  });
-  if (!res.ok) {
-    const t = await res.text().catch(() => "");
-    throw new Error(`Gateway ${res.status}: ${t.slice(0, 200)}`);
-  }
-  const j = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-  return j.choices?.[0]?.message?.content?.trim() || "";
-}
+const TRANSLATE_SYSTEM_PROMPT =
+  "You translate short legal/administrative phrases for Indian citizens. Output ONLY the requested JSON — no markdown, no commentary.";
 
 function extractJson(raw: string): unknown {
   let s = raw.trim();
@@ -44,7 +28,6 @@ function extractJson(raw: string): unknown {
 export async function translateBatchOnce(
   texts: string[],
   lang: string,
-  apiKey: string,
 ): Promise<string[]> {
   if (lang === "en" || texts.length === 0) return texts;
   const target = LANG_NAME[lang] ?? "English";
@@ -52,7 +35,7 @@ export async function translateBatchOnce(
 
 Input:
 ${JSON.stringify(texts)}`;
-  const raw = await callGateway(prompt, apiKey);
+  const raw = await callClaude(prompt, TRANSLATE_SYSTEM_PROMPT);
   const arr = extractJson(raw);
   if (!Array.isArray(arr) || arr.length !== texts.length) {
     throw new Error("Translation array shape mismatch");
@@ -67,7 +50,6 @@ ${JSON.stringify(texts)}`;
 export async function translateStrings(
   texts: string[],
   lang: string,
-  apiKey: string,
 ): Promise<string[]> {
   if (lang === "en" || texts.length === 0) return texts;
   const CHUNK = 8;
@@ -79,7 +61,7 @@ export async function translateStrings(
     let translated: string[] | null = null;
     for (let attempt = 0; attempt < 3 && !translated; attempt++) {
       try {
-        translated = await translateBatchOnce(slice, lang, apiKey);
+        translated = await translateBatchOnce(slice, lang);
       } catch (e) {
         if (attempt === 2) {
           batchFails++;
@@ -94,7 +76,7 @@ export async function translateStrings(
         let one: string | null = null;
         for (let a = 0; a < 3 && !one; a++) {
           try {
-            const [r] = await translateBatchOnce([s], lang, apiKey);
+            const [r] = await translateBatchOnce([s], lang);
             one = r;
           } catch {
             await new Promise((r) => setTimeout(r, 700 * (a + 1)));

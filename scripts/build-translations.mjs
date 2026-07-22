@@ -7,10 +7,10 @@
  * src/data/translations.json for offline lookup.
  *
  * Usage:
- *   LOVABLE_API_KEY=... bun run scripts/build-translations.mjs
+ *   ANTHROPIC_API_KEY=... bun run scripts/build-translations.mjs
  *
- * Expensive — hits the AI gateway thousands of times. Run once and commit
- * the resulting JSON.
+ * Expensive — hits the Anthropic API thousands of times. Run once and
+ * commit the resulting JSON.
  */
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -33,9 +33,8 @@ function writeBucket(lang, bucket) {
   writeFileSync(outPath(lang), JSON.stringify(bucket, null, 2));
 }
 
-const apiKey = process.env.LOVABLE_API_KEY;
-if (!apiKey) {
-  console.error("Missing LOVABLE_API_KEY env var.");
+if (!process.env.ANTHROPIC_API_KEY) {
+  console.error("Missing ANTHROPIC_API_KEY env var.");
   process.exit(1);
 }
 
@@ -123,7 +122,7 @@ for (const lang of targetLangs) {
   console.log(`  [${lang}] translating ${missing.length} missing strings...`);
   for (let i = 0; i < missing.length; i += SLICE) {
     const slice = missing.slice(i, i + SLICE);
-    const translated = await translateStrings(slice, lang, apiKey);
+    const translated = await translateStrings(slice, lang);
     slice.forEach((src, k) => {
       const tr = translated[k];
       if (tr && tr.trim() && tr !== src) bucket[src] = tr;

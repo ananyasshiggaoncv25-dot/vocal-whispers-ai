@@ -8,9 +8,11 @@ import { createFileRoute } from "@tanstack/react-router";
  * to a configured helpline/team inbox. The user's personal email account is
  * never involved — no trace in a personal Sent folder.
  *
- * Uses the Resend testing sandbox: from = onboarding@resend.dev (delivers
- * only to the Resend account owner until a custom domain is verified).
- * The destination inbox is configured via the EMERGENCY_TO_EMAIL secret.
+ * Calls Resend's API directly (https://api.resend.com) — no Lovable
+ * dependency. Uses the Resend testing sandbox: from = onboarding@resend.dev
+ * (delivers only to the Resend account owner until a custom domain is
+ * verified). The destination inbox is configured via the EMERGENCY_TO_EMAIL
+ * secret.
  */
 
 type Body = {
@@ -20,7 +22,7 @@ type Body = {
   authority?: string;
 };
 
-const GATEWAY_URL = "https://connector-gateway.lovable.dev/resend";
+const RESEND_URL = "https://api.resend.com/emails";
 
 function escapeHtml(s: string): string {
   return s
@@ -36,9 +38,8 @@ export const Route = createFileRoute("/api/emergency-dispatch")({
     handlers: {
       POST: async ({ request }) => {
         try {
-          const lovableKey = process.env.LOVABLE_API_KEY;
           const resendKey = process.env.RESEND_API_KEY;
-          if (!lovableKey || !resendKey) {
+          if (!resendKey) {
             return Response.json(
               { error: "Email service not configured. Please contact support." },
               { status: 500 },
@@ -76,12 +77,11 @@ export const Route = createFileRoute("/api/emergency-dispatch")({
 <p style="margin-top:24px;color:#777;font-size:12px">Sent via Resend sandbox (onboarding@resend.dev). Configure a verified domain and EMERGENCY_TO_EMAIL to route this directly to a helpline / NGO inbox.</p>
 </body></html>`;
 
-          const res = await fetch(`${GATEWAY_URL}/emails`, {
+          const res = await fetch(RESEND_URL, {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
-              Authorization: `Bearer ${lovableKey}`,
-              "X-Connection-Api-Key": resendKey,
+              Authorization: `Bearer ${resendKey}`,
             },
             body: JSON.stringify({
               from: "Nyayify Stealth <onboarding@resend.dev>",
