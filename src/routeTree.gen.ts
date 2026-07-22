@@ -10,30 +10,20 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as ApiTtsRouteImport } from './routes/api/tts'
-import { Route as ApiTranslateRouteImport } from './routes/api/translate'
-import { Route as ApiSolutionsRouteImport } from './routes/api/solutions'
-import { Route as ApiGenerateRouteImport } from './routes/api/generate'
 import { Route as ApiEmergencyDispatchRouteImport } from './routes/api/emergency-dispatch'
+import { Route as ApiGenerateRouteImport } from './routes/api/generate'
+import { Route as ApiSolutionsRouteImport } from './routes/api/solutions'
+import { Route as ApiTranslateRouteImport } from './routes/api/translate'
+import { Route as ApiTtsRouteImport } from './routes/api/tts'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiTtsRoute = ApiTtsRouteImport.update({
-  id: '/api/tts',
-  path: '/api/tts',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiTranslateRoute = ApiTranslateRouteImport.update({
-  id: '/api/translate',
-  path: '/api/translate',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiSolutionsRoute = ApiSolutionsRouteImport.update({
-  id: '/api/solutions',
-  path: '/api/solutions',
+const ApiEmergencyDispatchRoute = ApiEmergencyDispatchRouteImport.update({
+  id: '/api/emergency-dispatch',
+  path: '/api/emergency-dispatch',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiGenerateRoute = ApiGenerateRouteImport.update({
@@ -41,9 +31,19 @@ const ApiGenerateRoute = ApiGenerateRouteImport.update({
   path: '/api/generate',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiEmergencyDispatchRoute = ApiEmergencyDispatchRouteImport.update({
-  id: '/api/emergency-dispatch',
-  path: '/api/emergency-dispatch',
+const ApiSolutionsRoute = ApiSolutionsRouteImport.update({
+  id: '/api/solutions',
+  path: '/api/solutions',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTranslateRoute = ApiTranslateRouteImport.update({
+  id: '/api/translate',
+  path: '/api/translate',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTtsRoute = ApiTtsRouteImport.update({
+  id: '/api/tts',
+  path: '/api/tts',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -117,25 +117,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/tts': {
-      id: '/api/tts'
-      path: '/api/tts'
-      fullPath: '/api/tts'
-      preLoaderRoute: typeof ApiTtsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/translate': {
-      id: '/api/translate'
-      path: '/api/translate'
-      fullPath: '/api/translate'
-      preLoaderRoute: typeof ApiTranslateRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/solutions': {
-      id: '/api/solutions'
-      path: '/api/solutions'
-      fullPath: '/api/solutions'
-      preLoaderRoute: typeof ApiSolutionsRouteImport
+    '/api/emergency-dispatch': {
+      id: '/api/emergency-dispatch'
+      path: '/api/emergency-dispatch'
+      fullPath: '/api/emergency-dispatch'
+      preLoaderRoute: typeof ApiEmergencyDispatchRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/generate': {
@@ -145,11 +131,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiGenerateRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/emergency-dispatch': {
-      id: '/api/emergency-dispatch'
-      path: '/api/emergency-dispatch'
-      fullPath: '/api/emergency-dispatch'
-      preLoaderRoute: typeof ApiEmergencyDispatchRouteImport
+    '/api/solutions': {
+      id: '/api/solutions'
+      path: '/api/solutions'
+      fullPath: '/api/solutions'
+      preLoaderRoute: typeof ApiSolutionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/translate': {
+      id: '/api/translate'
+      path: '/api/translate'
+      fullPath: '/api/translate'
+      preLoaderRoute: typeof ApiTranslateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/tts': {
+      id: '/api/tts'
+      path: '/api/tts'
+      fullPath: '/api/tts'
+      preLoaderRoute: typeof ApiTtsRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -166,3 +166,13 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}
