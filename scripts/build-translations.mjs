@@ -107,7 +107,8 @@ function collectEnglish() {
 // ---- Build ---------------------------------------------------------------
 
 const englishStrings = collectEnglish();
-const targetLangs = LANGUAGES.map((l) => l.value).filter((l) => l !== "en");
+const langFilter = (process.env.LANGS || "").split(",").map((s) => s.trim()).filter(Boolean);
+const targetLangs = LANGUAGES.map((l) => l.value).filter((l) => l !== "en" && (langFilter.length === 0 || langFilter.includes(l)));
 
 console.log(`Translating ${englishStrings.length} strings into ${targetLangs.length} languages...`);
 
