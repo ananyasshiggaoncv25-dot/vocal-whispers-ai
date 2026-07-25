@@ -3,6 +3,9 @@
 Translate missing keys for target languages using Google Translate's free
 web endpoint (translate.googleapis.com). No API key required.
 
+Translations are saved immediately after every successful string so progress is
+never lost if the process is stopped or the sandbox times out.
+
 Usage:
   python3 scripts/gtranslate.py mni brx
 """
@@ -71,17 +74,20 @@ def main():
         missing = [s for s in sources if s not in bucket or not bucket[s]]
         print(f"[{lang} -> {tl}] {len(missing)} missing / {len(sources)} total")
         done = 0
+        saved_since_log = 0
         for s in missing:
             try:
                 out = gtranslate(s, tl)
                 if out and out.strip():
                     bucket[s] = out
+                    save(path, bucket)
+                    saved_since_log += 1
             except Exception as e:
                 print(f"  fail: {str(e)[:80]}")
             done += 1
-            if done % 50 == 0:
-                save(path, bucket)
+            if done % 25 == 0 or saved_since_log >= 25:
                 print(f"  [{lang}] {done}/{len(missing)} saved={len(bucket)}")
+                saved_since_log = 0
             time.sleep(0.15)
         save(path, bucket)
         print(f"[{lang}] done. saved={len(bucket)}")
