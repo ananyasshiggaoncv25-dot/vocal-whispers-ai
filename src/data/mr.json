@@ -2548,5 +2548,7 @@
   "Obtain a Disability Certificate (at least 80%) from a recognized Government Medical Board or civil hospital.": "मान्यताप्राप्त सरकारी वैद्यकीय मंडळ किंवा सिव्हिल हॉस्पिटलमधून अपंगत्व प्रमाणपत्र (किमान 80%) मिळवा.",
   "Submit the pension application form at the Block Development Office or Municipal office with income proof.": "उत्पन्नाच्या पुराव्यासह ब्लॉक विकास कार्यालय किंवा महापालिका कार्यालयात पेन्शन अर्ज सादर करा.",
   "Check the status of the application on the NSAP portal using your Aadhaar or mobile number.": "तुमचा आधार किंवा मोबाईल नंबर वापरून NSAP पोर्टलवर अर्जाची स्थिती तपासा.",
-  "Contesting Wrongful Bank FD Penalty": "चुकीच्या पद्धतीने बँक एफडी पेनल्टी लढवणे"
+  "Contesting Wrongful Bank FD Penalty": "चुकीच्या पद्धतीने बँक एफडी पेनल्टी लढवणे",
+  "Banks cannot charge premature withdrawal penalties if the FD was renewed or closed under specific conditions.": "एफडीचे नूतनीकरण किंवा विशिष्ट परिस्थितीनुसार बंद केल्यास बँका मुदतपूर्व पैसे काढण्याचा दंड आकारू शकत नाहीत.",
+  "RBI Master Direction states no penalty is applicable if the FD is closed for reinvestment in another scheme.": "आरबीआय मास्टर डायरेक्शन सांगते की एफडी दुसऱ्या योजनेत पुनर्गुंतवणूक करण्यासाठी बंद असल्यास कोणताही दंड लागू होणार नाही."
 }
