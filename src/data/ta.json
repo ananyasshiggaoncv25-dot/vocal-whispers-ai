@@ -2385,5 +2385,13 @@
   "Bank Refusing to Honour Cheque": "காசோலையை மதிக்க மறுக்கும் வங்கி",
   "Taking action when a bank wrongfully rejects a cheque despite having sufficient funds.": "போதுமான பணம் இருந்தும் ஒரு வங்கி காசோலையை தவறாக நிராகரிக்கும்போது நடவடிக்கை எடுப்பது.",
   "Banking Ombudsman": "வங்கி ஒம்புட்ஸ்மேன்",
-  "Negotiable Instruments Act defines bank obligations for cheque payments.": "பேரம் பேசக்கூடிய கருவிகள் சட்டம் காசோலைப் பணம் செலுத்துவதற்கான வங்கிக் கடமைகளை வரையறுக்கிறது."
+  "Negotiable Instruments Act defines bank obligations for cheque payments.": "பேரம் பேசக்கூடிய கருவிகள் சட்டம் காசோலைப் பணம் செலுத்துவதற்கான வங்கிக் கடமைகளை வரையறுக்கிறது.",
+  "Banking Ombudsman Scheme covers wrongful dishonour of valid cheques.": "செல்லுபடியாகும் காசோலைகளின் தவறான அவமதிப்பை வங்கி குறைதீர்ப்புத் திட்டம் உள்ளடக்கியது.",
+  "Consumer Protection Act treats wrongful rejection as service deficiency.": "நுகர்வோர் பாதுகாப்பு சட்டம் தவறான நிராகரிப்பை சேவை குறைபாடு என்று கருதுகிறது.",
+  "RBI Fair Practices Code requires banks to explain rejections.": "ரிசர்வ் வங்கியின் நியாயமான நடைமுறைகள் கோட் நிராகரிப்புகளை வங்கிகள் விளக்க வேண்டும்.",
+  "Obtain the 'Cheque Return Memo' stating the reason for rejection.": "நிராகரிக்கப்பட்டதற்கான காரணத்தைக் குறிப்பிடும் 'செக் ரிட்டர்ன் மெமோ'வைப் பெறவும்.",
+  "Write to the bank manager requesting immediate rectification and costs.": "உடனடியாக சரிசெய்தல் மற்றும் செலவுகளைக் கோரி வங்கி மேலாளருக்கு எழுதவும்.",
+  "File an online complaint with the RBI CMS portal.": "RBI CMS போர்ட்டலில் ஆன்லைன் புகாரை பதிவு செய்யவும்.",
+  "Property Mutation After Spouse Demise": "மனைவி இறந்த பிறகு சொத்து மாற்றம்",
+  "Transferring the title of joint or individual property to the surviving spouse's name.": "கூட்டு அல்லது தனிப்பட்ட சொத்தின் தலைப்பை எஞ்சியிருக்கும் மனைவியின் பெயருக்கு மாற்றுதல்."
 }

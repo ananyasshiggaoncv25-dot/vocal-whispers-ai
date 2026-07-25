@@ -1884,5 +1884,14 @@
   "Passengers have the right to correct names to match government-issued IDs.": "यात्री कें सरकारी जारी आईडी सं मेल खाएय कें लेल नाम सही करय कें अधिकार छै.",
   "Unreasonable fees for clerical corrections constitute an unfair trade practice.": "लिपिक सुधार के लेल अनुचित शुल्क एकटा अनुचित व्यापार प्रथा के गठन करैत अछि |",
   "Airlines must prioritize safety and identity matching over administrative revenue.": "एयरलाइंस क॑ प्रशासनिक राजस्व स॑ बेसी सुरक्षा आरू पहचान मिलान क॑ प्राथमिकता देना चाहियऽ ।",
-  "Email the airline citing the DGCA circular on name corrections.": "नाम सुधार पर डीजीसीए सर्कुलर के हवाला दैत एयरलाइन के ईमेल करू."
+  "Email the airline citing the DGCA circular on name corrections.": "नाम सुधार पर डीजीसीए सर्कुलर के हवाला दैत एयरलाइन के ईमेल करू.",
+  "Provide a copy of your Aadhaar or Passport as proof.": "प्रमाण के रूप मे अपन आधार या पासपोर्ट के कॉपी उपलब्ध कराउ।",
+  "Lodge a complaint on the AirSewa portal if the fee persists.": "यदि शुल्क बनल रहत त एयरसेवा पोर्टल पर शिकायत दर्ज करू।",
+  "Unsafe Flammable Warehouse": "असुरक्षित ज्वलनशील गोदाम",
+  "A nearby warehouse is storing flammable materials without proper safety measures.": "पास के एकटा गोदाम मे बिना उचित सुरक्षा उपाय के ज्वलनशील सामग्री के भंडारण भ रहल अछि.",
+  "Chief Fire Officer / District Magistrate": "मुख्य अग्निशमन अधिकारी / जिला दण्डाधिकारी",
+  "The Petroleum Act and Explosives Act regulate the storage of hazardous goods.": "पेट्रोलियम एक्ट आ एक्सप्लोसिव एक्ट खतरनाक सामान कें भंडारण कें नियंत्रित करयत छै.",
+  "Warehouses must have a valid Fire No Objection Certificate (NOC) and equipment.": "गोदाम मे वैध फायर नो ऑब्जेक्शन प्रमाणपत्र (एनओसी) आ उपकरण होबाक चाही.",
+  "National Building Code 2016 sets standards for fire safety in storage spaces.": "राष्ट्रीय भवन संहिता 2016 भंडारण स्थानक मे अग्नि सुरक्षा कें लेल मानक निर्धारित करयत छै.",
+  "Public nuisance and endangerment of life are punishable under the BNS.": "जन उपद्रव आ जान खतरा मे डालब बीएनएस क तहत दंडनीय अछि।"
 }
