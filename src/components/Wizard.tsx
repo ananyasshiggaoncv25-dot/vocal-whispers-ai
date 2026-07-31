@@ -300,7 +300,15 @@ export function Wizard() {
   }, []);
 
   useEffect(() => {
-    if (hydrated) localStorage.setItem(KEY, JSON.stringify(s));
+    if (!hydrated) return;
+    // Stealth cases (domestic violence, harassment, ragging, whistleblowing)
+    // must never persist to localStorage — an abuser with device access could
+    // otherwise read the victim's draft even without opening the browser tab.
+    if (isStealthCase(s.problemId)) {
+      try { localStorage.removeItem(KEY); } catch { /* ignore */ }
+      return;
+    }
+    localStorage.setItem(KEY, JSON.stringify(s));
   }, [s, hydrated]);
 
   const t = useTr(s.lang);
